@@ -214,7 +214,11 @@ def motif_extra_data_h5_attrs(path):
 
     attrs = {}
     with h5py.File(path, 'r') as f:
-        attrs['_datasets'] = [s.strip() for s in f.attrs['datasets'].decode('ascii').split(',')]
+        # h5py 3 returns variable length string attributes as str, older files can have bytes
+        datasets = f.attrs['datasets']
+        if isinstance(datasets, bytes):
+            datasets = datasets.decode('ascii')
+        attrs['_datasets'] = [s.strip() for s in datasets.split(',')]
         for g in f.keys():
             attrs[g] = dict(f[g].attrs)
 
