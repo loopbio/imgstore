@@ -176,6 +176,11 @@ class ImgStoreIndex(object):
         cur.execute("SELECT frame_number, frame_time FROM frames WHERE chunk = ? ORDER BY rowid;", (chunk_n, ))
         return self._get_metadata(cur)
 
+    @staticmethod
+    def _sql_value(what, value):
+        # sqlite3 binds numpy integers as BLOB (buffer protocol), which never equals an INTEGER column
+        return int(value) if what == 'frame_number' else float(value)
+
     def find_chunk(self, what, value):
         assert what in ('frame_number', 'frame_time', 'index')
         cur = self._conn.cursor()
@@ -183,7 +188,8 @@ class ImgStoreIndex(object):
         if what == 'index':
             cur.execute("SELECT chunk, frame_idx FROM frames ORDER BY rowid LIMIT 1 OFFSET {};".format(int(value)))
         else:
-            cur.execute("SELECT chunk, frame_idx FROM frames WHERE {} = ?;".format(what), (value, ))
+            cur.execute("SELECT chunk, frame_idx FROM frames WHERE {} = ?;".format(what),
+                        (self._sql_value(what, value), ))
 
         try:
             chunk_n, frame_idx = cur.fetchone()
@@ -195,6 +201,7 @@ class ImgStoreIndex(object):
     def find_chunk_nearest(self, what, value):
         assert what in ('frame_number', 'frame_time')
         cur = self._conn.cursor()
-        cur.execute("SELECT chunk, frame_idx FROM frames ORDER BY ABS(? - {}) LIMIT 1;".format(what), (value, ))
+        cur.execute("SELECT chunk, frame_idx FROM frames ORDER BY ABS(? - {}) LIMIT 1;".format(what),
+                    (self._sql_value(what, value), ))
         chunk_n, frame_idx = cur.fetchone()
         return chunk_n, frame_idx
